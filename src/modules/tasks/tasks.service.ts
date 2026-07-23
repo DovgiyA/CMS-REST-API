@@ -35,8 +35,8 @@ export class TasksService {
     private readonly cacheInvalidation: CacheInvalidationService,
   ) {}
 
-  static buildCacheKey(query: TaskQueryDto, userRole: UserRole): string {
-    const raw = JSON.stringify({ ...query, role: userRole });
+  static buildCacheKey(query: TaskQueryDto, userId: string): string {
+    const raw = JSON.stringify({ ...query, userId });
     return `tasks:${createHash('md5').update(raw).digest('hex')}`;
   }
 

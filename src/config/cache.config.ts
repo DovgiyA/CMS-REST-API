@@ -1,5 +1,9 @@
 import { registerAs } from '@nestjs/config';
+import { envSchema } from './env.validation';
 
-export default registerAs('cache', () => ({
-  ttl: parseInt(process.env.CACHE_TTL ?? '60', 10) * 1000,
-}));
+export default registerAs('cache', () => {
+  const env = envSchema.parse(process.env);
+  return {
+    ttl: env.CACHE_TTL * 1000,
+  };
+});

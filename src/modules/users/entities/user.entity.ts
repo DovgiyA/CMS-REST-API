@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -12,6 +13,8 @@ import { Task } from '../../tasks/entities/task.entity';
 import { Comment } from '../../comments/entities/comment.entity';
 
 @Entity('users')
+@Index('IDX_users_role', ['role'])
+@Index('IDX_users_status', ['status'])
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;

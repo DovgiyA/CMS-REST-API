@@ -5,6 +5,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import databaseConfig from './config/database.config';
 import cacheConfig from './config/cache.config';
+import { validateEnv } from './config/env.validation';
 import { CommonModule } from './common/common.module';
 import { AuthGuard } from './common/guards/auth.guard';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
@@ -24,6 +25,7 @@ import { AuditLog } from './modules/audit/entities/audit-log.entity';
     ConfigModule.forRoot({
       isGlobal: true,
       load: [databaseConfig, cacheConfig],
+      validate: validateEnv,
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],

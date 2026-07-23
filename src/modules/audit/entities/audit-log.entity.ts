@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -9,6 +10,11 @@ import { AuditAction, EntityType } from '../../../common/enums';
 import { User } from '../../users/entities/user.entity';
 
 @Entity('audit_logs')
+@Index('IDX_audit_logs_entityType', ['entityType'])
+@Index('IDX_audit_logs_entityId', ['entityId'])
+@Index('IDX_audit_logs_userId', ['userId'])
+@Index('IDX_audit_logs_createdAt', ['createdAt'])
+@Index('IDX_audit_logs_entityType_entityId', ['entityType', 'entityId'])
 export class AuditLog {
   @PrimaryGeneratedColumn('uuid')
   id: string;

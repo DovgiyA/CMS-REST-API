@@ -7,8 +7,10 @@ import { Task } from '../../modules/tasks/entities/task.entity';
 import { Comment } from '../../modules/comments/entities/comment.entity';
 import { AuditLog } from '../../modules/audit/entities/audit-log.entity';
 import { UserRole, UserStatus, TaskStatus } from '../../common/enums';
+import { envSchema } from '../../config/env.validation';
 
 config();
+const env = envSchema.parse(process.env);
 
 const SEED_USERS = [
   {
@@ -37,11 +39,11 @@ const SEED_USERS = [
 async function seed() {
   const dataSource = new DataSource({
     type: 'postgres',
-    host: process.env.DATABASE_HOST ?? 'localhost',
-    port: parseInt(process.env.DATABASE_PORT ?? '5432', 10),
-    username: process.env.DATABASE_USER ?? 'cms',
-    password: process.env.DATABASE_PASSWORD ?? 'cms',
-    database: process.env.DATABASE_NAME ?? 'cms',
+    host: env.DATABASE_HOST,
+    port: env.DATABASE_PORT,
+    username: env.DATABASE_USER,
+    password: env.DATABASE_PASSWORD,
+    database: env.DATABASE_NAME,
     entities: [User, Tag, Task, Comment, AuditLog],
     synchronize: true,
   });

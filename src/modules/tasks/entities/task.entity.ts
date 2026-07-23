@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   JoinTable,
   ManyToMany,
   ManyToOne,
@@ -16,6 +17,10 @@ import { Tag } from '../../tags/entities/tag.entity';
 import { Comment } from '../../comments/entities/comment.entity';
 
 @Entity('tasks')
+@Index('IDX_tasks_status', ['status'])
+@Index('IDX_tasks_authorId', ['authorId'])
+@Index('IDX_tasks_createdAt', ['createdAt'])
+@Index('IDX_tasks_status_authorId', ['status', 'authorId'])
 export class Task {
   @PrimaryGeneratedColumn('uuid')
   id: string;

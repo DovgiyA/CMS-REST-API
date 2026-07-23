@@ -67,7 +67,7 @@ echo "========================================"
 echo ""
 echo "--- Auth ---"
 assert_status "No X-User-Id header" 401 "$(req GET /tasks)"
-assert_status "Invalid user id" 404 "$(req GET /tasks 00000000-0000-0000-0000-000000000099)"
+assert_status "Invalid user id" 401 "$(req GET /tasks 00000000-0000-0000-0000-000000000099)"
 
 echo ""
 echo "--- Users ---"

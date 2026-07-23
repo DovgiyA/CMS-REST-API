@@ -31,8 +31,8 @@ export class HttpCacheInterceptor implements NestInterceptor {
     }
 
     const prefix = request.url.split('?')[0].replace(/\//g, ':');
-    const role = request.user?.role ?? 'anonymous';
-    const raw = JSON.stringify({ query: request.query, role });
+    const userId = request.user?.id ?? 'anonymous';
+    const raw = JSON.stringify({ query: request.query, userId });
     const key = `${prefix}:${createHash('md5').update(raw).digest('hex')}`;
 
     const cached = await this.cacheManager.get(key);
