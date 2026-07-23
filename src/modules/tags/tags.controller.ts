@@ -13,7 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TagsService } from './tags.service';
 import { CreateTagDto, UpdateTagDto } from './dto/tag.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -25,7 +25,7 @@ import { PaginationDto } from '../../common/dto/pagination.dto';
 import { HttpCacheInterceptor } from '../../common/interceptors/http-cache.interceptor';
 
 @ApiTags('Tags')
-@ApiHeader({ name: 'X-User-Id', required: true })
+@ApiBearerAuth('access-token')
 @Controller('tags')
 @UseGuards(RolesGuard)
 @Roles(UserRole.ADMIN)

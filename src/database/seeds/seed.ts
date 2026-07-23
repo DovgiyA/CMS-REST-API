@@ -6,11 +6,16 @@ import { Tag } from '../../modules/tags/entities/tag.entity';
 import { Task } from '../../modules/tasks/entities/task.entity';
 import { Comment } from '../../modules/comments/entities/comment.entity';
 import { AuditLog } from '../../modules/audit/entities/audit-log.entity';
+import { RefreshToken } from '../../modules/auth/entities/refresh-token.entity';
+import { PasswordResetToken } from '../../modules/auth/entities/password-reset-token.entity';
 import { UserRole, UserStatus, TaskStatus } from '../../common/enums';
 import { envSchema } from '../../config/env.validation';
+import { hashPassword } from '../../modules/auth/auth.utils';
 
 config();
 const env = envSchema.parse(process.env);
+
+const SEED_PASSWORD = 'Password123!';
 
 const SEED_USERS = [
   {
@@ -44,7 +49,15 @@ async function seed() {
     username: env.DATABASE_USER,
     password: env.DATABASE_PASSWORD,
     database: env.DATABASE_NAME,
-    entities: [User, Tag, Task, Comment, AuditLog],
+    entities: [
+      User,
+      Tag,
+      Task,
+      Comment,
+      AuditLog,
+      RefreshToken,
+      PasswordResetToken,
+    ],
     synchronize: true,
   });
 
@@ -52,14 +65,31 @@ async function seed() {
   const userRepo = dataSource.getRepository(User);
   const tagRepo = dataSource.getRepository(Tag);
   const taskRepo = dataSource.getRepository(Task);
+  const passwordHash = await hashPassword(SEED_PASSWORD);
 
   for (const userData of SEED_USERS) {
-    const existing = await userRepo.findOne({ where: { id: userData.id } });
+    const existing = await userRepo
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.id = :id', { id: userData.id })
+      .getOne();
+
     if (!existing) {
-      await userRepo.save(userRepo.create(userData));
+      await userRepo.save(
+        userRepo.create({
+          ...userData,
+          passwordHash,
+        }),
+      );
       console.log(`Created user: ${userData.email} (${userData.id})`);
     } else {
-      console.log(`User already exists: ${userData.email}`);
+      existing.passwordHash = passwordHash;
+      existing.name = userData.name;
+      existing.email = userData.email;
+      existing.role = userData.role;
+      existing.status = userData.status;
+      await userRepo.save(existing);
+      console.log(`Updated user: ${userData.email}`);
     }
   }
 
@@ -88,7 +118,7 @@ async function seed() {
   }
 
   await dataSource.destroy();
-  console.log('Seed completed.');
+  console.log(`Seed completed. Default password for seed users: ${SEED_PASSWORD}`);
 }
 
 seed().catch((error) => {

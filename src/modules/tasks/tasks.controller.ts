@@ -13,7 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
 import {
   AttachTagsDto,
@@ -29,7 +29,7 @@ import { UserRole } from '../../common/enums';
 import { HttpCacheInterceptor } from '../../common/interceptors/http-cache.interceptor';
 
 @ApiTags('Tasks')
-@ApiHeader({ name: 'X-User-Id', required: true })
+@ApiBearerAuth('access-token')
 @Controller('tasks')
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}

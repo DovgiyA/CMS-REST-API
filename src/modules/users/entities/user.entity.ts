@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 import { UserRole, UserStatus } from '../../../common/enums';
 import { Task } from '../../tasks/entities/task.entity';
 import { Comment } from '../../comments/entities/comment.entity';
@@ -24,6 +25,10 @@ export class User {
 
   @Column({ unique: true })
   email: string;
+
+  @Exclude()
+  @Column({ select: false })
+  passwordHash: string;
 
   @Column({ type: 'enum', enum: UserRole, default: UserRole.USER })
   role: UserRole;

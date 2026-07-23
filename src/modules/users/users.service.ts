@@ -15,6 +15,7 @@ import {
 } from '../../common/dto/pagination.dto';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction, EntityType, UserRole } from '../../common/enums';
+import { hashPassword } from '../auth/auth.utils';
 
 @Injectable()
 export class UsersService {
@@ -57,7 +58,14 @@ export class UsersService {
       throw new ConflictException('Email already exists');
     }
 
-    const user = this.usersRepository.create(dto);
+    const passwordHash = await hashPassword(dto.password);
+    const user = this.usersRepository.create({
+      name: dto.name,
+      email: dto.email,
+      passwordHash,
+      role: dto.role,
+      status: dto.status,
+    });
     const saved = await this.usersRepository.save(user);
 
     await this.auditService.log(

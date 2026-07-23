@@ -43,44 +43,33 @@ Swagger: http://localhost:3000/api/docs
 
 ## Аутентификация
 
-Используется заголовок `X-User-Id` с UUID существующего активного пользователя.
+Используется JWT Bearer access token. Получить его можно через `POST /auth/signin`. Заблокированный пользователь (`status=blocked`) не может войти и не допускается в приватные роуты.
 
 ### Seed-пользователи
 
-| Роль   | UUID                                   | Email             |
-|--------|----------------------------------------|-------------------|
-| admin  | `00000000-0000-0000-0000-000000000001` | admin@cms.local   |
-| author | `00000000-0000-0000-0000-000000000002` | author@cms.local  |
-| user   | `00000000-0000-0000-0000-000000000003` | user@cms.local    |
+| Роль   | UUID                                   | Email             | Пароль |
+|--------|----------------------------------------|-------------------|--------|
+| admin  | `00000000-0000-0000-0000-000000000001` | admin@cms.local   | `Password123!` |
+| author | `00000000-0000-0000-0000-000000000002` | author@cms.local  | `Password123!` |
+| user   | `00000000-0000-0000-0000-000000000003` | user@cms.local    | `Password123!` |
 
 ## Примеры curl
 
 ```bash
-# Список задач (как user — только published)
-curl -H "X-User-Id: 00000000-0000-0000-0000-000000000003" \
-  "http://localhost:3000/tasks?page=1&limit=10"
+# Получить access/refresh токены
+curl -X POST http://localhost:3000/auth/signin   -H "Content-Type: application/json"   -d '{"email":"admin@cms.local","password":"Password123!"}'
+
+# Сохранить access token
+ACCESS_TOKEN=<JWT_ACCESS_TOKEN>
+
+# Список задач
+curl -H "Authorization: Bearer $ACCESS_TOKEN"   "http://localhost:3000/tasks?page=1&limit=10"
+
+# Обновить access token по refresh token
+curl -X POST http://localhost:3000/auth/refresh   -H "Content-Type: application/json"   -d '{"refreshToken":"<JWT_REFRESH_TOKEN>"}'
 
 # Создать задачу (author)
-curl -X POST http://localhost:3000/tasks \
-  -H "Content-Type: application/json" \
-  -H "X-User-Id: 00000000-0000-0000-0000-000000000002" \
-  -d '{"title":"New Task","content":"# Markdown content","status":"draft"}'
-
-# Создать тег (admin)
-curl -X POST http://localhost:3000/tags \
-  -H "Content-Type: application/json" \
-  -H "X-User-Id: 00000000-0000-0000-0000-000000000001" \
-  -d '{"name":"typescript"}'
-
-# Добавить комментарий
-curl -X POST http://localhost:3000/tasks/<TASK_ID>/comments \
-  -H "Content-Type: application/json" \
-  -H "X-User-Id: 00000000-0000-0000-0000-000000000003" \
-  -d '{"content":"Great article!"}'
-
-# Audit logs (admin)
-curl -H "X-User-Id: 00000000-0000-0000-0000-000000000001" \
-  "http://localhost:3000/audit-logs"
+curl -X POST http://localhost:3000/tasks   -H "Content-Type: application/json"   -H "Authorization: Bearer $ACCESS_TOKEN"   -d '{"title":"New Task","content":"# Markdown content","status":"draft"}'
 ```
 
 ## Переменные окружения
@@ -90,11 +79,16 @@ curl -H "X-User-Id: 00000000-0000-0000-0000-000000000001" \
 | `NODE_ENV`         | Окружение             | development  |
 | `PORT`             | Порт API              | 3000         |
 | `DATABASE_HOST`    | Хост PostgreSQL       | localhost    |
-| `DATABASE_PORT`    | Порт PostgreSQL       | 5432         |
+| `DATABASE_PORT`    | Порт PostgreSQL       | 5433         |
 | `DATABASE_USER`    | Пользователь БД       | cms          |
 | `DATABASE_PASSWORD`| Пароль БД             | cms          |
 | `DATABASE_NAME`    | Имя БД                | cms          |
 | `CACHE_TTL`        | TTL кэша (секунды)    | 60           |
+| `JWT_SECRET`       | Секрет access JWT     | `dev-jwt-secret-change-me` |
+| `JWT_ACCESS_EXPIRES` | TTL access токена   | `15m`        |
+| `JWT_REFRESH_SECRET` | Секрет refresh JWT  | `dev-jwt-refresh-secret-change-me` |
+| `JWT_REFRESH_EXPIRES` | TTL refresh токена | `7d`         |
+| `CORS_ORIGIN`      | Разрешённый origin CORS | `http://localhost:3000` |
 
 ## Спецификация API
 
