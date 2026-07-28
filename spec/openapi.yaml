@@ -1,0 +1,545 @@
+openapi: 3.0.3
+info:
+  title: CMS REST API
+  description: Content Management System API with role-based access control
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+
+security:
+  - UserIdHeader: []
+
+components:
+  securitySchemes:
+    UserIdHeader:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: UUID of an existing active user
+
+  schemas:
+    UserRole:
+      type: string
+      enum: [user, author, admin]
+    UserStatus:
+      type: string
+      enum: [active, blocked]
+    TaskStatus:
+      type: string
+      enum: [draft, published]
+    CommentStatus:
+      type: string
+      enum: [visible, hidden]
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/UserRole' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Tag:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Task:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        content: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        authorId: { type: string, format: uuid }
+        author: { $ref: '#/components/schemas/User' }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/Tag' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Comment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        content: { type: string }
+        status: { $ref: '#/components/schemas/CommentStatus' }
+        taskId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        user: { $ref: '#/components/schemas/User' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    AuditLog:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        entityType: { type: string }
+        entityId: { type: string, format: uuid }
+        action: { type: string, enum: [create, update, delete] }
+        changes: { type: object }
+        userId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+
+    PaginatedUsers:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+    PaginatedTasks:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Task' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+    PaginatedTags:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Tag' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+    PaginatedAuditLogs:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/AuditLog' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+    CreateUser:
+      type: object
+      required: [name, email, role]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/UserRole' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+
+    UpdateUser:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/UserRole' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+
+    CreateTask:
+      type: object
+      required: [title, content]
+      properties:
+        title: { type: string }
+        content: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+
+    UpdateTask:
+      type: object
+      properties:
+        title: { type: string }
+        content: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+
+    CreateTag:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+
+    UpdateTag:
+      type: object
+      properties:
+        name: { type: string }
+
+    AttachTags:
+      type: object
+      required: [tagIds]
+      properties:
+        tagIds:
+          type: array
+          items: { type: string, format: uuid }
+
+    CreateComment:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string }
+
+    UpdateComment:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string }
+
+    UpdateCommentStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/CommentStatus' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        message: { type: string }
+        error: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+paths:
+  /users:
+    get:
+      tags: [Users]
+      summary: List users (admin)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated users
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedUsers' }
+    post:
+      tags: [Users]
+      summary: Create user (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUser' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+
+  /users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Users]
+      summary: Get user (self or admin)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+    patch:
+      tags: [Users]
+      summary: Update user
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUser' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+    delete:
+      tags: [Users]
+      summary: Soft-delete user (admin)
+      responses:
+        '204': { description: Deleted }
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: List tasks with filters
+      parameters:
+        - name: tag
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/TaskStatus' }
+        - name: author
+          in: query
+          schema: { type: string, format: uuid }
+        - name: q
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedTasks' }
+    post:
+      tags: [Tasks]
+      summary: Create task (author, admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTask' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /tasks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Tasks]
+      summary: Get task
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+    patch:
+      tags: [Tasks]
+      summary: Update task (owner or admin)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTask' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+    delete:
+      tags: [Tasks]
+      summary: Soft-delete task (owner or admin)
+      responses:
+        '204': { description: Deleted }
+
+  /tasks/{id}/tags:
+    post:
+      tags: [Tasks]
+      summary: Attach tags to task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttachTags' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /tasks/{id}/tags/{tagId}:
+    delete:
+      tags: [Tasks]
+      summary: Detach tag from task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: tagId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /tags:
+    get:
+      tags: [Tags]
+      summary: List tags (admin)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedTags' }
+    post:
+      tags: [Tags]
+      summary: Create tag (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTag' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tag' }
+
+  /tags/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Tags]
+      summary: Get tag (admin)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tag' }
+    patch:
+      tags: [Tags]
+      summary: Update tag (admin)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTag' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tag' }
+    delete:
+      tags: [Tags]
+      summary: Soft-delete tag (admin)
+      responses:
+        '204': { description: Deleted }
+
+  /tasks/{taskId}/comments:
+    get:
+      tags: [Comments]
+      summary: List comments for task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Comment' }
+    post:
+      tags: [Comments]
+      summary: Create comment
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateComment' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+
+  /comments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Comments]
+      summary: Update own comment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateComment' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+    delete:
+      tags: [Comments]
+      summary: Delete comment (owner or admin)
+      responses:
+        '204': { description: Deleted }
+
+  /comments/{id}/status:
+    patch:
+      tags: [Comments]
+      summary: Hide/show comment (task author or admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCommentStatus' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+
+  /audit-logs:
+    get:
+      tags: [Audit]
+      summary: List audit logs (admin)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedAuditLogs' }
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
