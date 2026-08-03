@@ -7,7 +7,9 @@ import {
   MinLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { UserRole, UserStatus } from '../../../common/enums';
+import { normalizeEmail } from '../../../common/utils/email.util';
 
 export class CreateUserDto {
   @ApiProperty()
@@ -16,6 +18,9 @@ export class CreateUserDto {
   name: string;
 
   @ApiProperty()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? normalizeEmail(value) : value,
+  )
   @IsEmail()
   email: string;
 
@@ -43,6 +48,9 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? normalizeEmail(value) : value,
+  )
   @IsEmail()
   email?: string;
 

@@ -88,7 +88,11 @@ curl -X POST http://localhost:3000/tasks   -H "Content-Type: application/json"  
 | `JWT_ACCESS_EXPIRES` | TTL access токена   | `15m`        |
 | `JWT_REFRESH_SECRET` | Секрет refresh JWT  | `dev-jwt-refresh-secret-change-me` |
 | `JWT_REFRESH_EXPIRES` | TTL refresh токена | `7d`         |
+| `PASSWORD_RESET_EXPIRES` | TTL reset-токена | `1h`         |
 | `CORS_ORIGIN`      | Разрешённый origin CORS | `http://localhost:3000` |
+| `APP_URL`          | Базовый URL для reset-ссылок | `http://localhost:3000` |
+| `RESEND_API_KEY`   | API key Resend (обязателен в production) | — |
+| `EMAIL_FROM`       | From для писем Resend | `CMS <onboarding@resend.dev>` |
 
 ## Спецификация API
 

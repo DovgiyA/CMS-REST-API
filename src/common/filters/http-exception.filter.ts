@@ -4,8 +4,10 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
+  ConflictException,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { isUniqueViolation } from '../utils/db-error.util';
 
 interface ValidationErrorDetail {
   field: string;
@@ -17,6 +19,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
+
+    // Soft-delete + race on unique email must not leak as 500
+    if (isUniqueViolation(exception)) {
+      exception = new ConflictException('Email already exists');
+    }
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Internal server error';

@@ -95,17 +95,16 @@ assert_status "Refresh access token" 200 "$(req POST /auth/refresh "" "{\"refres
 ADMIN_TOKEN=$(field "['accessToken']")
 
 assert_status "Forgot password" 200 "$(req POST /auth/forgot-password "" "{\"email\":\"user@cms.local\"}")"
-RESET_TOKEN=$(field "['resetToken']")
-assert_status "Reset password" 200 "$(req POST /auth/reset-password "" "{\"token\":\"$RESET_TOKEN\",\"newPassword\":\"Password123!\"}")"
-
-# Only user password was reset; re-login user only
-sleep 1
-signin_json "user@cms.local"
-USER_TOKEN=$(field "['accessToken']")
-if [ -z "$USER_TOKEN" ] || [ "$USER_TOKEN" = "" ]; then
-  echo "Failed to re-login user after reset: $(cat "$RESP_FILE")"
-  exit 1
+# Token is emailed via Resend (or logged in dev without API key) — not returned in body
+FORGOT_MSG=$(field "['message']")
+if [ "$FORGOT_MSG" = "If the email exists, a reset token has been issued" ]; then
+  echo "  PASS forgot-password returns generic message (no token leak)"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL forgot-password unexpected body: $(cat "$RESP_FILE")"
+  FAIL=$((FAIL + 1))
 fi
+assert_status "Reset password rejects invalid token" 401 "$(req POST /auth/reset-password "" "{\"token\":\"invalid-token\",\"newPassword\":\"Password123!\"}")"
 
 echo ""
 echo "--- Users ---"

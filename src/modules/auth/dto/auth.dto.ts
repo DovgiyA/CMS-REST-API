@@ -5,6 +5,8 @@ import {
   MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { normalizeEmail } from '../../../common/utils/email.util';
 
 export class SignupDto {
   @ApiProperty()
@@ -13,6 +15,9 @@ export class SignupDto {
   name: string;
 
   @ApiProperty()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? normalizeEmail(value) : value,
+  )
   @IsEmail()
   email: string;
 
@@ -24,6 +29,9 @@ export class SignupDto {
 
 export class SigninDto {
   @ApiProperty()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? normalizeEmail(value) : value,
+  )
   @IsEmail()
   email: string;
 
@@ -42,6 +50,9 @@ export class RefreshDto {
 
 export class ForgotPasswordDto {
   @ApiProperty()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? normalizeEmail(value) : value,
+  )
   @IsEmail()
   email: string;
 }

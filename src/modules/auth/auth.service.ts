@@ -2,12 +2,13 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, Repository } from 'typeorm';
+import { DataSource, IsNull, MoreThan, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
@@ -19,6 +20,7 @@ import {
   SignupDto,
 } from './dto/auth.dto';
 import { UserRole, UserStatus } from '../../common/enums';
+import { normalizeEmail } from '../../common/utils/email.util';
 import {
   generateOpaqueToken,
   hashPassword,
@@ -26,6 +28,8 @@ import {
   parseDurationMs,
   verifyPassword,
 } from './auth.utils';
+import { MailService } from './mail.service';
+import { isUniqueViolation } from '../../common/utils/db-error.util';
 
 export type JwtPayload = {
   sub: string;
@@ -34,6 +38,8 @@ export type JwtPayload = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
@@ -43,11 +49,15 @@ export class AuthService {
     private readonly passwordResetTokensRepository: Repository<PasswordResetToken>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly mailService: MailService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async signup(dto: SignupDto) {
+    const email = normalizeEmail(dto.email);
+
     const existing = await this.usersRepository.findOne({
-      where: { email: dto.email },
+      where: { email },
     });
     if (existing) {
       throw new ConflictException('Email already exists');
@@ -56,21 +66,29 @@ export class AuthService {
     const passwordHash = await hashPassword(dto.password);
     const user = this.usersRepository.create({
       name: dto.name,
-      email: dto.email,
+      email,
       passwordHash,
       role: UserRole.USER,
       status: UserStatus.ACTIVE,
     });
 
-    const saved = await this.usersRepository.save(user);
-    return this.toPublicUser(saved);
+    try {
+      const saved = await this.usersRepository.save(user);
+      return this.toPublicUser(saved);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Email already exists');
+      }
+      throw error;
+    }
   }
 
   async signin(dto: SigninDto) {
+    const email = normalizeEmail(dto.email);
     const user = await this.usersRepository
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
-      .where('user.email = :email', { email: dto.email })
+      .where('user.email = :email', { email })
       .getOne();
 
     if (!user || !(await verifyPassword(user.passwordHash, dto.password))) {
@@ -132,22 +150,23 @@ export class AuthService {
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {
+    const email = normalizeEmail(dto.email);
+    const generic = {
+      message: 'If the email exists, a reset token has been issued',
+    };
+
     const user = await this.usersRepository.findOne({
-      where: { email: dto.email },
+      where: { email },
     });
 
-    // Avoid email enumeration: always return a generic message when user missing
+    // Avoid email enumeration
     if (!user) {
-      return {
-        message: 'If the email exists, a reset token has been issued',
-        resetToken: null as string | null,
-      };
+      return generic;
     }
 
     const resetToken = generateOpaqueToken();
-    const expiresIn = this.configService.get<string>(
-      'JWT_ACCESS_EXPIRES',
-      '15m',
+    const expiresIn = this.configService.getOrThrow<string>(
+      'PASSWORD_RESET_EXPIRES',
     );
 
     await this.passwordResetTokensRepository.save(
@@ -159,45 +178,56 @@ export class AuthService {
       }),
     );
 
-    return {
-      message: 'If the email exists, a reset token has been issued',
-      // Skeleton: return token in response instead of sending email
-      resetToken,
-    };
+    try {
+      await this.mailService.sendPasswordReset(user.email, resetToken);
+    } catch (error) {
+      this.logger.error(
+        `Password reset email failed for ${user.email}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      // Still return generic message — do not leak delivery status
+    }
+
+    return generic;
   }
 
   async resetPassword(dto: ResetPasswordDto) {
     const tokenHash = hashToken(dto.token);
-    const stored = await this.passwordResetTokensRepository.findOne({
-      where: {
-        tokenHash,
-        usedAt: IsNull(),
-        expiresAt: MoreThan(new Date()),
-      },
+
+    await this.dataSource.transaction(async (manager) => {
+      const stored = await manager.findOne(PasswordResetToken, {
+        where: {
+          tokenHash,
+          usedAt: IsNull(),
+          expiresAt: MoreThan(new Date()),
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!stored) {
+        throw new UnauthorizedException('Invalid or expired reset token');
+      }
+
+      const user = await manager
+        .createQueryBuilder(User, 'user')
+        .addSelect('user.passwordHash')
+        .where('user.id = :id', { id: stored.userId })
+        .setLock('pessimistic_write')
+        .getOne();
+
+      if (!user) {
+        throw new UnauthorizedException('Invalid or expired reset token');
+      }
+
+      user.passwordHash = await hashPassword(dto.newPassword);
+      await manager.save(user);
+
+      stored.usedAt = new Date();
+      await manager.save(stored);
+
+      // Invalidate all sessions for this user after password change
+      await manager.delete(RefreshToken, { userId: user.id });
     });
-
-    if (!stored) {
-      throw new UnauthorizedException('Invalid or expired reset token');
-    }
-
-    const user = await this.usersRepository
-      .createQueryBuilder('user')
-      .addSelect('user.passwordHash')
-      .where('user.id = :id', { id: stored.userId })
-      .getOne();
-
-    if (!user) {
-      throw new UnauthorizedException('Invalid or expired reset token');
-    }
-
-    user.passwordHash = await hashPassword(dto.newPassword);
-    await this.usersRepository.save(user);
-
-    stored.usedAt = new Date();
-    await this.passwordResetTokensRepository.save(stored);
-
-    // Invalidate existing refresh sessions after password change
-    await this.refreshTokensRepository.delete({ userId: user.id });
 
     return { message: 'Password has been reset' };
   }

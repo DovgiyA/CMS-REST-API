@@ -11,6 +11,7 @@ import { User } from '../../users/entities/user.entity';
 
 @Entity('refresh_tokens')
 @Index('IDX_refresh_tokens_user', ['userId'])
+@Index('UQ_refresh_tokens_token_hash', ['tokenHash'], { unique: true })
 export class RefreshToken {
   @PrimaryGeneratedColumn('uuid')
   id: string;

@@ -16,6 +16,8 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { AuditAction, EntityType, UserRole } from '../../common/enums';
 import { hashPassword } from '../auth/auth.utils';
+import { normalizeEmail } from '../../common/utils/email.util';
+import { isUniqueViolation } from '../../common/utils/db-error.util';
 
 @Injectable()
 export class UsersService {
@@ -51,8 +53,10 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actorId: string): Promise<User> {
+    const email = normalizeEmail(dto.email);
+
     const existing = await this.usersRepository.findOne({
-      where: { email: dto.email },
+      where: { email },
     });
     if (existing) {
       throw new ConflictException('Email already exists');
@@ -61,22 +65,30 @@ export class UsersService {
     const passwordHash = await hashPassword(dto.password);
     const user = this.usersRepository.create({
       name: dto.name,
-      email: dto.email,
+      email,
       passwordHash,
       role: dto.role,
       status: dto.status,
     });
-    const saved = await this.usersRepository.save(user);
 
-    await this.auditService.log(
-      EntityType.USER,
-      saved.id,
-      AuditAction.CREATE,
-      actorId,
-      { name: saved.name, email: saved.email, role: saved.role },
-    );
+    try {
+      const saved = await this.usersRepository.save(user);
 
-    return saved;
+      await this.auditService.log(
+        EntityType.USER,
+        saved.id,
+        AuditAction.CREATE,
+        actorId,
+        { name: saved.name, email: saved.email, role: saved.role },
+      );
+
+      return saved;
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Email already exists');
+      }
+      throw error;
+    }
   }
 
   async update(id: string, dto: UpdateUserDto, actor: User): Promise<User> {
@@ -98,9 +110,12 @@ export class UsersService {
       }
     }
 
-    if (dto.email && dto.email !== user.email) {
+    const nextEmail =
+      dto.email !== undefined ? normalizeEmail(dto.email) : undefined;
+
+    if (nextEmail && nextEmail !== user.email) {
       const existing = await this.usersRepository.findOne({
-        where: { email: dto.email },
+        where: { email: nextEmail },
       });
       if (existing) {
         throw new ConflictException('Email already exists');
@@ -109,26 +124,37 @@ export class UsersService {
 
     const before = { ...user };
     Object.assign(user, dto);
-    const saved = await this.usersRepository.save(user);
-
-    const changes = this.auditService.buildChanges(before, saved, [
-      'name',
-      'email',
-      'role',
-      'status',
-    ]);
-
-    if (changes) {
-      await this.auditService.log(
-        EntityType.USER,
-        saved.id,
-        AuditAction.UPDATE,
-        actor.id,
-        changes,
-      );
+    if (nextEmail) {
+      user.email = nextEmail;
     }
 
-    return saved;
+    try {
+      const saved = await this.usersRepository.save(user);
+
+      const changes = this.auditService.buildChanges(before, saved, [
+        'name',
+        'email',
+        'role',
+        'status',
+      ]);
+
+      if (changes) {
+        await this.auditService.log(
+          EntityType.USER,
+          saved.id,
+          AuditAction.UPDATE,
+          actor.id,
+          changes,
+        );
+      }
+
+      return saved;
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Email already exists');
+      }
+      throw error;
+    }
   }
 
   async remove(id: string, actorId: string): Promise<void> {

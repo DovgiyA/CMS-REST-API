@@ -41,6 +41,56 @@ const SEED_USERS = [
   },
 ];
 
+async function ensureIndexes(dataSource: DataSource) {
+  // Drop legacy global UNIQUE on email (conflicts with soft-delete re-register)
+  await dataSource.query(`
+    DO $$
+    DECLARE r record;
+    BEGIN
+      FOR r IN
+        SELECT c.conname
+        FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+        WHERE c.conrelid = 'users'::regclass
+          AND c.contype = 'u'
+          AND a.attname = 'email'
+      LOOP
+        EXECUTE format('ALTER TABLE users DROP CONSTRAINT %I', r.conname);
+      END LOOP;
+    END $$;
+  `);
+
+  await dataSource.query(`
+    DROP INDEX IF EXISTS "UQ_97672ac88f789774dd47f7c8be3";
+  `);
+
+  await dataSource.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "UQ_users_email_active"
+      ON users (email) WHERE "deletedAt" IS NULL;
+  `);
+
+  // Deduplicate before unique tokenHash indexes (from older non-unique schema)
+  await dataSource.query(`
+    DELETE FROM refresh_tokens a
+    USING refresh_tokens b
+    WHERE a."tokenHash" = b."tokenHash" AND a.id < b.id;
+  `);
+  await dataSource.query(`
+    DELETE FROM password_reset_tokens a
+    USING password_reset_tokens b
+    WHERE a."tokenHash" = b."tokenHash" AND a.id < b.id;
+  `);
+
+  await dataSource.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "UQ_refresh_tokens_token_hash"
+      ON refresh_tokens ("tokenHash");
+  `);
+  await dataSource.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "UQ_password_reset_tokens_token_hash"
+      ON password_reset_tokens ("tokenHash");
+  `);
+}
+
 async function seed() {
   const dataSource = new DataSource({
     type: 'postgres',
@@ -62,6 +112,8 @@ async function seed() {
   });
 
   await dataSource.initialize();
+  await ensureIndexes(dataSource);
+
   const userRepo = dataSource.getRepository(User);
   const tagRepo = dataSource.getRepository(Tag);
   const taskRepo = dataSource.getRepository(Task);
