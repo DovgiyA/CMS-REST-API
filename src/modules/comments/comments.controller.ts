@@ -10,7 +10,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CommentsService } from './comments.service';
 import {
   CreateCommentDto,
@@ -21,7 +21,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 
 @ApiTags('Comments')
-@ApiHeader({ name: 'X-User-Id', required: true })
+@ApiBearerAuth('access-token')
 @Controller()
 export class CommentsController {
   constructor(private readonly commentsService: CommentsService) {}

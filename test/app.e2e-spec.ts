@@ -27,7 +27,18 @@ describe('App (e2e)', () => {
     await app.close();
   });
 
-  it('requires X-User-Id header', () => {
+  it('requires Bearer access token', () => {
     return request(app.getHttpServer()).get('/tasks').expect(401);
+  });
+
+  it('allows public signup route without token', () => {
+    return request(app.getHttpServer())
+      .post('/auth/signup')
+      .send({
+        name: 'E2E User',
+        email: `e2e-${Date.now()}@example.com`,
+        password: 'Password123!',
+      })
+      .expect(201);
   });
 });

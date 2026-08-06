@@ -9,11 +9,14 @@ erDiagram
   tasks ||--o{ comments : has
   tasks }o--o{ tags : tagged
   users ||--o{ audit_logs : performs
+  users ||--o{ refresh_tokens : owns
+  users ||--o{ password_reset_tokens : resets
 
   users {
     uuid id PK
     string name
     string email UK
+    string passwordHash
     enum role
     enum status
     timestamp deletedAt
@@ -52,6 +55,21 @@ erDiagram
     uuid userId FK
     timestamp createdAt
   }
+  refresh_tokens {
+    uuid id PK
+    uuid userId FK
+    string tokenHash
+    timestamp expiresAt
+    timestamp createdAt
+  }
+  password_reset_tokens {
+    uuid id PK
+    uuid userId FK
+    string tokenHash
+    timestamp expiresAt
+    timestamp usedAt
+    timestamp createdAt
+  }
 ```
 
 ## Перечисления
@@ -65,7 +83,7 @@ erDiagram
 
 ## Аутентификация
 
-Заголовок `X-User-Id` — UUID существующего пользователя. Несуществующий или отсутствующий заголовок даёт `401 Unauthorized`. Пользователь с `status=blocked` получает `403 Forbidden`.
+Приватные маршруты используют `Authorization: Bearer <accessToken>`. Access JWT содержит `sub` и `role`. Refresh реализован через `POST /auth/refresh` без ротации, а пароль хранится как `argon2` hash. Пользователь с `status=blocked` не может войти и получает `403 Forbidden` на приватных маршрутах.
 
 ## Правила доступа
 
@@ -104,8 +122,8 @@ erDiagram
 
 ## Seed-пользователи
 
-| Роль | UUID | Email |
-|------|------|-------|
-| admin | `00000000-0000-0000-0000-000000000001` | admin@cms.local |
-| author | `00000000-0000-0000-0000-000000000002` | author@cms.local |
-| user | `00000000-0000-0000-0000-000000000003` | user@cms.local |
+| Роль | UUID | Email | Пароль |
+|------|------|-------|--------|
+| admin | `00000000-0000-0000-0000-000000000001` | admin@cms.local | `Password123!` |
+| author | `00000000-0000-0000-0000-000000000002` | author@cms.local | `Password123!` |
+| user | `00000000-0000-0000-0000-000000000003` | user@cms.local | `Password123!` |
