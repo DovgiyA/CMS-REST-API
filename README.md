@@ -99,6 +99,16 @@ curl -X POST http://localhost:3000/tasks   -H "Content-Type: application/json"  
 OpenAPI-контракт: [`spec/openapi.yaml`](spec/openapi.yaml)  
 Модель данных и бизнес-правила: [`spec/entities.md`](spec/entities.md)
 
+## E2E-тесты
+
+Для e2e нужен запущенный **Docker** (Testcontainers поднимает Postgres в контейнере сам; `docker compose` для тестов не обязателен).
+
+```bash
+npm run test:e2e
+```
+
+Suite покрывает CRUD задач (`POST` / `GET` list+by id / `PATCH` / `DELETE` → 404), валидацию `400`, отсутствие сущности `404` и пагинацию/`meta`. Данные контентных таблиц очищаются между кейсами.
+
 ## Скрипты
 
 ```bash
@@ -108,6 +118,7 @@ npm run start:prod  # продакшен
 npm run lint        # ESLint
 npm run format      # Prettier
 npm run seed        # заполнение БД
+npm run test:e2e    # e2e (нужен Docker)
 ```
 
 ## Архитектура
